@@ -1,0 +1,31 @@
+{
+  "name": "github-automation-root",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "npm --prefix apps/backend run start:dev",
+    "dev:worker": "npm --prefix apps/backend run start:worker:dev",
+    "dev:frontend": "npm --prefix apps/frontend run dev",
+    "build": "npm --prefix apps/backend run build && npm --prefix apps/frontend run build",
+    "build:backend": "npm --prefix apps/backend run build",
+    "build:frontend": "npm --prefix apps/frontend run build",
+    "start:backend": "npm --prefix apps/backend run start:prod",
+    "start:worker": "npm --prefix apps/backend run start:worker",
+    "start:frontend": "npm --prefix apps/frontend run start",
+    "lint": "npm --prefix apps/backend run lint && npm --prefix apps/frontend run lint",
+    "typecheck": "npm --prefix apps/backend run typecheck && npm --prefix apps/frontend run typecheck",
+    "test": "npm --prefix apps/backend run test",
+    "test:e2e": "npm --prefix apps/backend run test:e2e",
+    "prisma:generate": "npm --prefix apps/backend run prisma:generate",
+    "prisma:migrate": "npm --prefix apps/backend run prisma:migrate",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

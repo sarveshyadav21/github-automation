@@ -1,0 +1,230 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum EventStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  SKIPPED
+}
+
+enum JobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  RETRYING
+}
+
+enum AttemptStatus {
+  SUCCESS
+  FAILED
+}
+
+enum ActionType {
+  ADD_LABEL
+  POST_COMMENT
+}
+
+enum ActionStatus {
+  SUCCESS
+  FAILED
+  SKIPPED
+}
+
+enum NotificationChannel {
+  SLACK
+}
+
+enum NotificationStatus {
+  SENT
+  FAILED
+}
+
+enum AIProviderType {
+  GEMINI
+  GROQ
+}
+
+enum AIPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model User {
+  id            String               @id @default(uuid())
+  githubId      BigInt               @unique
+  username      String
+  email         String?
+  avatarUrl     String?
+  sessions      Session[]
+  installations GitHubInstallation[]
+  repositories  Repository[]
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  sid       String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([sid])
+}
+
+model GitHubInstallation {
+  id             String       @id @default(uuid())
+  installationId BigInt       @unique
+  accountName    String
+  accountType    String
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repositories   Repository[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([userId])
+}
+
+model Repository {
+  id             String              @id @default(uuid())
+  githubRepoId   BigInt              @unique
+  owner          String
+  name           String
+  fullName       String
+  isPrivate      Boolean             @default(false)
+  defaultBranch  String              @default("main")
+  webhookSecret  String?
+  installationId String?
+  installation   GitHubInstallation? @relation(fields: [installationId], references: [id], onDelete: SetNull)
+  userId         String
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rules          Rule[]
+  events         GitHubEvent[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([userId])
+  @@index([fullName])
+}
+
+model Rule {
+  id               String     @id @default(uuid())
+  repositoryId     String
+  repository       Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  name             String
+  description      String?
+  eventType        String
+  triggerCondition Json
+  actions          Json
+  enabled          Boolean    @default(true)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@index([repositoryId])
+}
+
+model GitHubEvent {
+  id            String         @id @default(uuid())
+  deliveryId    String         @unique
+  eventType     String
+  action        String?
+  repositoryId  String?
+  repository    Repository?    @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  payload       Json
+  status        EventStatus    @default(QUEUED)
+  receivedAt    DateTime       @default(now())
+  processedAt   DateTime?
+  job           ProcessingJob?
+  actions       Action[]
+  notifications Notification[]
+  aiAnalysis    AIAnalysis?
+
+  @@index([repositoryId])
+  @@index([eventType])
+  @@index([status])
+}
+
+model ProcessingJob {
+  id                 String              @id @default(uuid())
+  eventId            String              @unique
+  event              GitHubEvent         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  status             JobStatus           @default(QUEUED)
+  attempts           Int                 @default(0)
+  maxAttempts        Int                 @default(3)
+  lastError          String?
+  startedAt          DateTime?
+  completedAt        DateTime?
+  processingAttempts ProcessingAttempt[]
+  actions            Action[]
+}
+
+model ProcessingAttempt {
+  id            String        @id @default(uuid())
+  jobId         String
+  job           ProcessingJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  attemptNumber Int
+  status        AttemptStatus
+  error         String?
+  durationMs    Int?
+  executedAt    DateTime      @default(now())
+
+  @@index([jobId])
+}
+
+model Action {
+  id             String        @id @default(uuid())
+  eventId        String
+  event          GitHubEvent   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  jobId          String?
+  job            ProcessingJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  actionType     ActionType
+  idempotencyKey String        @unique
+  status         ActionStatus  @default(SUCCESS)
+  payload        Json?
+  result         Json?
+  error          String?
+  executedAt     DateTime      @default(now())
+
+  @@index([eventId])
+}
+
+model Notification {
+  id             String             @id @default(uuid())
+  eventId        String
+  event          GitHubEvent        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  channel        NotificationChannel @default(SLACK)
+  idempotencyKey String             @unique
+  status         NotificationStatus @default(SENT)
+  payload        Json?
+  response       Json?
+  error          String?
+  sentAt         DateTime           @default(now())
+
+  @@index([eventId])
+}
+
+model AIAnalysis {
+  id             String         @id @default(uuid())
+  eventId        String         @unique
+  event          GitHubEvent    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  provider       AIProviderType @default(GEMINI)
+  summary        String
+  suggestedLabel String?
+  priority       AIPriority     @default(MEDIUM)
+  reasoning      String?
+  rawResponse    Json?
+  createdAt      DateTime       @default(now())
+}
