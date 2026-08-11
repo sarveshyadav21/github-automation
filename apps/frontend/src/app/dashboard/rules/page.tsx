@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Navbar from '@/components/Navbar';
+import TopNav from '@/components/ui/TopNav';
 import { fetchApi } from '@/lib/api';
 import { Sliders, Plus, Trash2, Edit3, ToggleLeft, ToggleRight, CheckSquare, Sparkles, Bell, Tag, MessageSquare, AlertCircle } from 'lucide-react';
 
@@ -150,8 +150,8 @@ export default function RulesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#090d16]">
-      <Navbar user={user} />
+    <div className="min-h-screen bg-octo-bg text-slate-100 font-sans">
+      <TopNav user={user} />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -173,6 +173,26 @@ export default function RulesPage() {
             <span>Create Automation Rule</span>
           </button>
         </div>
+
+        {repositories.length === 0 && (
+          <div className="glass-card p-5 border-amber-500/40 bg-amber-950/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-center space-x-3">
+              <AlertCircle className="w-6 h-6 text-amber-400 shrink-0" />
+              <div>
+                <h4 className="text-sm font-bold text-amber-300">Step 2 Required: Connect a Repository First</h4>
+                <p className="text-xs text-slate-300 mt-0.5">
+                  Automation rules are repository-scoped. Please link your GitHub repository before creating rules.
+                </p>
+              </div>
+            </div>
+            <a
+              href="/dashboard/repositories"
+              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold shrink-0 transition-all shadow-md"
+            >
+              Connect Repository Now →
+            </a>
+          </div>
+        )}
 
         {/* Rules Grid */}
         {rules.length === 0 ? (

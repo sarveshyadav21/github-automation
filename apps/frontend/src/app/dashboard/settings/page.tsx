@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Navbar from '@/components/Navbar';
+import TopNav from '@/components/ui/TopNav';
 import { fetchApi } from '@/lib/api';
-import { Settings, ShieldCheck, Database, Cpu, Bell, Zap, Play, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Settings, ShieldCheck, Database, Cpu, Play } from 'lucide-react';
 
 export default function SettingsPage() {
   const [user, setUser] = useState<any>(null);
+  const [repositories, setRepositories] = useState<any[]>([]);
   const [simulating, setSimulating] = useState(false);
   const [simulationResult, setSimulationResult] = useState<any>(null);
 
@@ -16,15 +17,19 @@ export default function SettingsPage() {
   const [simBody, setSimBody] = useState('The worker process encounters an unhandled exception when parsing token signatures.');
 
   useEffect(() => {
-    async function loadUser() {
+    async function loadData() {
       try {
-        const me = await fetchApi('/api/auth/me');
+        const [me, repos] = await Promise.all([
+          fetchApi('/api/auth/me'),
+          fetchApi('/api/repositories'),
+        ]);
         setUser(me);
+        setRepositories(repos);
       } catch (err) {
         console.error(err);
       }
     }
-    loadUser();
+    loadData();
   }, []);
 
   const handleSimulateWebhook = async (e: React.FormEvent) => {
@@ -35,6 +40,14 @@ export default function SettingsPage() {
     const deliveryId = `sim-delivery-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
     const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
+    // Use the user's first connected repository if available, else fallback
+    const targetRepo = repositories[0] || {
+      githubRepoId: 99887766,
+      name: 'demo-repo',
+      fullName: 'octocat-dev/demo-repo',
+      owner: 'octocat-dev',
+    };
+
     const mockPayload = {
       action: 'opened',
       [simEventType === 'issues' ? 'issue' : 'pull_request']: {
@@ -42,13 +55,13 @@ export default function SettingsPage() {
         title: simTitle,
         body: simBody,
         user: { login: user?.username || 'octocat-dev' },
-        html_url: `https://github.com/octocat-dev/demo-repo/${simEventType}/${Math.floor(Math.random() * 100) + 1}`,
+        html_url: `https://github.com/${targetRepo.fullName}/${simEventType}/${Math.floor(Math.random() * 100) + 1}`,
       },
       repository: {
-        id: 99887766,
-        name: 'demo-repo',
-        full_name: 'octocat-dev/demo-repo',
-        owner: { login: 'octocat-dev' },
+        id: Number(targetRepo.githubRepoId) || 99887766,
+        name: targetRepo.name,
+        full_name: targetRepo.fullName,
+        owner: { login: targetRepo.owner },
       },
       sender: { login: user?.username || 'octocat-dev' },
     };
@@ -70,6 +83,7 @@ export default function SettingsPage() {
         status: res.status,
         response: json,
         deliveryId,
+        targetRepo: targetRepo.fullName,
       });
     } catch (err: any) {
       setSimulationResult({
@@ -82,8 +96,8 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#090d16]">
-      <Navbar user={user} />
+    <div className="min-h-screen bg-octo-bg text-slate-100 font-sans">
+      <TopNav user={user} />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <div>
@@ -118,17 +132,6 @@ export default function SettingsPage() {
             <div className="p-4 bg-slate-900 rounded-xl border border-slate-800 space-y-2">
               <div className="flex items-center justify-between font-bold text-white">
                 <span className="flex items-center space-x-2">
-                  <Zap className="w-4 h-4 text-purple-400" />
-                  <span>BullMQ & Redis</span>
-                </span>
-                <span className="text-emerald-400">ACTIVE</span>
-              </div>
-              <p className="text-slate-400">Queue & async worker listening for event jobs.</p>
-            </div>
-
-            <div className="p-4 bg-slate-900 rounded-xl border border-slate-800 space-y-2">
-              <div className="flex items-center justify-between font-bold text-white">
-                <span className="flex items-center space-x-2">
                   <Cpu className="w-4 h-4 text-emerald-400" />
                   <span>AI Triage Provider</span>
                 </span>
@@ -147,7 +150,7 @@ export default function SettingsPage() {
               <span>Local GitHub Webhook Event Simulator</span>
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Simulate an incoming GitHub Issue or PR event payload to verify signature handling, BullMQ queueing, rule execution, AI summary, and Slack notification.
+              Simulate an incoming GitHub Issue or PR event payload targeting your connected repository ({repositories[0]?.fullName || 'demo-repo'}).
             </p>
           </div>
 

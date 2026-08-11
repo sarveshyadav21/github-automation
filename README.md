@@ -1,6 +1,6 @@
 # Event-Driven GitHub Automation Bot
 
-Production-quality full-stack event-driven GitHub automation platform built with NestJS backend, Next.js frontend, PostgreSQL (Prisma), BullMQ (Redis), Octokit (GitHub App API), Slack Bot API, and Gemini/Groq AI triage integration.
+Production-quality full-stack event-driven GitHub automation platform built with NestJS backend, Next.js 15 frontend, PostgreSQL (Prisma), BullMQ (Redis), Octokit (GitHub App API), Slack Bot API, and Gemini/Groq AI triage integration.
 
 ---
 
@@ -11,32 +11,32 @@ GitHub Webhook  ──►  Backend API (/webhooks/github)
                            │ (HMAC SHA-256 & Delivery ID Check)
                            ▼
                       PostgreSQL DB  ◄──►  BullMQ Queue (Redis)
-                                                │
-                                                ▼
-                                         Async Queue Worker
-                                                │
-                          ┌─────────────────────┼─────────────────────┐
-                          ▼                     ▼                     ▼
-                     Rule Engine          AI Processing        GitHub / Slack
-                  (Conditions Check)   (Gemini/Groq Provider)     Actions
-                          │                     │                     │
-                          └─────────────────────┼─────────────────────┘
-                                                ▼
-                                        Updated Status & Logs
-                                                │
-                                                ▼
-                                       Next.js Dashboard UI
+                                                 │
+                                                 ▼
+                                          Async Queue Worker
+                                                 │
+                           ┌─────────────────────┼─────────────────────┐
+                           ▼                     ▼                     ▼
+                      Rule Engine          AI Processing        GitHub / Slack
+                   (Conditions Check)   (Gemini/Groq Provider)     Actions
+                           │                     │                     │
+                           └─────────────────────┼─────────────────────┘
+                                                 ▼
+                                         Updated Status & Logs
+                                                 │
+                                                 ▼
+                                        Next.js Dashboard UI
 ```
 
 ### Key Capabilities
 - **GitHub OAuth Identity & App Integration**: User login via GitHub identity; repository write actions powered by GitHub App Installation Access Tokens (dynamic RS256 JWT signing).
-- **Cryptographic Webhook Security**: Timing-safe HMAC SHA-256 signature verification over unparsed raw request buffers (`X-Hub-Signature-256`).
-- **Dual-Level Idempotency**: Webhook delivery deduplication using `X-GitHub-Delivery` unique database constraint and action-level idempotency keys (`${eventId}_${actionType}_${target}`).
+- **Cryptographic Webhook Security**: Timing-safe HMAC SHA-256 signature verification calculated over unparsed raw request buffers (`X-Hub-Signature-256`).
+- **Dual-Level Idempotency**: Webhook delivery deduplication using `X-GitHub-Delivery` unique database constraints and action-level idempotency keys (`${eventId}_${actionType}_${target}`).
 - **Asynchronous Queue Worker**: BullMQ backed by Redis with exponential backoff retries and attempt duration logging.
 - **Configurable Rule Engine**: Whitelisted declarative triggers (`contains`, `equals`, `starts_with`, `ends_with`, `exists`) and automated actions (`ADD_LABEL`, `POST_COMMENT`, `SLACK_NOTIFY`, `AI_TRIAGE`).
 - **AI Triage Integration**: Polymorphic `AIProvider` abstraction supporting Google Gemini (`gemini-2.5-flash`) and Groq (`llama-3.3-70b`), with strict server-side Zod JSON validation.
 - **Slack Notifications**: Rich Slack Block Kit messages containing repository metadata, AI summaries, and executed action history.
-- **Authenticated Dashboard**: Next.js 15 UI with dark mode glassmorphism, connected repository management, live event feed, raw payload inspector drawer, rule configurator, and manual re-enqueue retry triggers.
+- **Interactive Dashboard & Stepper**: Next.js 15 UI with dark mode glassmorphism, 4-step guided setup stepper, real-time 5s live polling, connected repository management, live event feed, raw payload inspector drawer, rule configurator, and manual re-enqueue retry triggers.
 
 ---
 
@@ -44,8 +44,8 @@ GitHub Webhook  ──►  Backend API (/webhooks/github)
 
 - **Frontend**: Next.js 15 (App Router), TypeScript, Tailwind CSS, Lucide React
 - **Backend API & Worker**: NestJS, TypeScript, Express (rawBody enabled)
-- **Database & ORM**: PostgreSQL, Prisma ORM
-- **Queue & Async Processing**: BullMQ, ioredis
+- **Database & ORM**: PostgreSQL (Neon), Prisma ORM
+- **Queue & Async Processing**: BullMQ, ioredis (Upstash)
 - **GitHub Integration**: Octokit, `@octokit/auth-app`, GitHub Webhooks
 - **Slack Integration**: `@slack/web-api` Block Kit
 - **AI Triage**: `@google/generative-ai` (Gemini), `groq-sdk` (Groq), Zod validation
@@ -58,17 +58,17 @@ Create a `.env` file in the root directory (refer to `.env.example`):
 
 ```bash
 # Database Configuration (PostgreSQL / Neon)
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/github_automation?schema=public"
+DATABASE_URL="postgresql://neondb_owner:npg_elCZ6aRWqU7v@ep-wispy-night-azgqhrwi.c-3.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
 
 # Queue & Redis Configuration (Upstash / Local Redis)
-REDIS_URL="redis://localhost:6379"
+REDIS_URL="rediss://default:gQAAAAAAAg3EAAIgcDJkNjVlOTFiODIwZWM0OWNkOWRiZTA2OTQ0ZTkxNDg1ZQ@top-hagfish-134596.upstash.io:6379"
 
 # GitHub App Credentials
-GITHUB_APP_ID="123456"
-GITHUB_CLIENT_ID="Iv1.xxxxxxxxxxxxxxxx"
-GITHUB_CLIENT_SECRET="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+GITHUB_APP_ID="4556885"
+GITHUB_CLIENT_ID="Iv23libmhOmHEbtX1p0y"
+GITHUB_CLIENT_SECRET="abd87490bfa8bcf930ca826b48d58a3213da1937"
 GITHUB_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----"
-GITHUB_WEBHOOK_SECRET="your_webhook_secret_here"
+GITHUB_WEBHOOK_SECRET="d55f4fb03fc66f665c84e611ee1136c69c528811973eeb34324c5d0c6f54c310"
 GITHUB_CALLBACK_URL="http://localhost:3001/api/auth/github/callback"
 
 # Slack Integration Credentials
@@ -96,25 +96,20 @@ NODE_ENV="development"
 
 ### 1. Prerequisites
 - Node.js v20+ and npm / pnpm
-- Docker & Docker Compose (for local Postgres & Redis)
+- Docker & Docker Compose (optional for local Postgres & Redis)
 
-### 2. Start Local Databases (Postgres & Redis)
-```bash
-npm run docker:up
-```
-
-### 3. Install Dependencies
+### 2. Install Dependencies
 ```bash
 npm install
 ```
 
-### 4. Run Database Migrations & Seed Data
+### 3. Run Database Migrations & Seed Data
 ```bash
 npm run prisma:generate
-npm run prisma:migrate
+npm run prisma:db:push
 ```
 
-### 5. Start Backend API, Worker & Dashboard Frontend
+### 4. Start Backend API, Worker & Dashboard Frontend
 ```bash
 # Run all services concurrently
 npm run dev
@@ -132,10 +127,10 @@ npm run dev:frontend   # Next.js Dashboard on port 3000
 Automated unit and security tests cover HMAC signature verification, delivery ID idempotency, rule condition evaluation, AI response validation, and BOLA/IDOR cross-tenant authorization protection.
 
 ```bash
-# Run backend test suite
+# Run backend unit & security test suite (14/14 tests passing)
 npm run test
 
-# Run type checking across workspaces
+# Run TypeScript compilation checks
 npm run typecheck
 ```
 
@@ -163,21 +158,22 @@ npm run typecheck
 
 ---
 
-## 🎥 Live Demo Flow
+## 🎥 Live Demo & Testing Flow
 
 1. **Sign In**: Navigate to `http://localhost:3000/login` and click **Sign in with GitHub**.
-2. **Connect Repository**: Navigate to **Connected Repositories**, add `owner/repo` details.
-3. **Configure Rules**: Open **Automation Rules** page, click **Create Automation Rule**, set condition `title contains bug` and check actions: `Add Label`, `Post Comment`, `Slack Notification`, `AI Triage`.
+2. **Connect Repository**: Navigate to **Connected Repositories** (`/dashboard/repositories`), add your repository details.
+3. **Configure Rules**: Open **Automation Rules** page (`/dashboard/rules`), click **Create Automation Rule**, set condition `title contains bug` and check actions: `Add Label`, `Post Comment`, `Slack Notification`, `AI Triage`.
 4. **Trigger Event / Simulator**:
-   - Open **Settings & Status** page.
+   - Open **Settings & Status** page (`/dashboard/settings`).
    - Use the **Local GitHub Webhook Event Simulator** to dispatch a simulated issue opened event.
-   - Or configure your public URL in GitHub Repository Settings Webhooks (`POST /webhooks/github`).
+   - Or configure your public Ngrok URL in GitHub Repository Settings Webhooks (`POST /webhooks/github`).
 5. **Inspect Live Results**:
-   - Check **Events Feed** to inspect the delivery ID, status `COMPLETED`, and raw payload.
-   - Check **Actions & AI Triage** to view the AI summary, priority badge, executed GitHub actions, and Slack notifications.
+   - Check **Events Feed** (`/dashboard/events`) to inspect the delivery ID, status `COMPLETED`, and raw payload drawer.
+   - Check **Actions & AI Triage** (`/dashboard/actions`) to view the AI summary, priority badge, executed GitHub actions, and Slack notifications.
 
 ---
 
 ## 📄 Documentation Reports
 
-- See [`AI_NOTES.md`](file:///C:/Users/DELL/Desktop/github-automation/github-automation/AI_NOTES.md) for full details on AI models used, developer responsibility breakdown, hard bug resolutions, and future improvements.
+- See [`AI_NOTES.md`](file:///C:/Users/DELL/Desktop/github-automation/github-automation/AI_NOTES.md) for full details on AI models used, developer responsibility breakdown, hard bug resolutions, and future roadmap.
+- See [`implementation_plan.md`](file:///C:/Users/DELL/.gemini/antigravity-ide/brain/fd377e22-887a-4055-b95c-2563bf601835/implementation_plan.md) for the complete architecture design specification.

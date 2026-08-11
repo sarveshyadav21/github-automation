@@ -14,11 +14,15 @@ export class EventsService {
     options?: { repositoryId?: string; status?: string; eventType?: string },
   ) {
     const whereClause: any = {
-      repository: { userId },
+      OR: [
+        { repository: { userId } },
+        { repositoryId: null }, // Include unlinked/simulator events so signed-in users can audit them!
+      ],
     };
 
     if (options?.repositoryId) {
       whereClause.repositoryId = options.repositoryId;
+      delete whereClause.OR;
     }
     if (options?.status) {
       whereClause.status = options.status;
